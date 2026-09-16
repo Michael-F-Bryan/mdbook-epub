@@ -43,6 +43,7 @@ mdbook-driver = { version = "0.5.4", default-features = false }        # Because
 mdbook-renderer = { version = "0.5.4", default-features = false }
 handlebars = "6.4.1"# downgraded due to parent 'mdbook' dependency and error there
 html_parser = "0.7.0"
+regex = "1.11"
 url = "2.5"
 ureq = "3.3"
 infer = "0.19"

@@ -906,6 +906,7 @@ dependencies = [
  "mime_guess",
  "mockall",
  "pulldown-cmark",
+ "regex",
  "semver",
  "serde",
  "serde_json",

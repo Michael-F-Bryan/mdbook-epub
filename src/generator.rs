@@ -476,6 +476,32 @@ mod tests {
     }
 
     #[test]
+    fn test_render_local_markdown_links_to_html() {
+        init_logging();
+        let content = "# Chapter 1\n\n\
+            * [Chapter 2](chapter_2.md)\n\
+            * [Chapter 2 with anchor](chapter_2.md#foo)\n\
+            * [External](https://example.com/guide.md)\n\
+            * <a href=\"chapter_3.md\">Chapter 3</a>\n";
+        let tmp_dir = TempDir::new().unwrap();
+        let destination = tmp_dir.path().join("mdbook-epub");
+        let json = ctx_with_template(content, "src", destination.as_path()).to_string();
+        let ctx = RenderContext::from_json(json.as_bytes()).unwrap();
+        let mut g = Generator::new(&ctx).unwrap();
+
+        if let BookItem::Chapter(ref ch) = ctx.book.items[0] {
+            let rendered = g.render_chapter(ch).unwrap();
+            debug!("rendered ===\n{}", &rendered);
+            assert!(rendered.contains(r#"href="chapter_2.html"#));
+            assert!(rendered.contains(r#"href="chapter_2.html#foo""#));
+            assert!(rendered.contains(r#"href="https://example.com/guide.md""#));
+            assert!(rendered.contains(r#"href="chapter_3.html"#));
+        } else {
+            panic!();
+        }
+    }
+
+    #[test]
     fn test_render_assets() {
         init_logging();
         let links = [

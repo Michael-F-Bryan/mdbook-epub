@@ -4,12 +4,18 @@ use crate::resources::resource::EMBEDDED_URL_START;
 use crate::resources::retrieve::ContentRetriever;
 use html_parser::{Dom, Node};
 use pulldown_cmark::{CowStr, Event, Tag};
+use regex::Captures;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::iter;
 use std::path::{Component, Path};
+use std::sync::LazyLock;
 use tracing::{debug, error, trace};
 use url::Url;
+
+/// Matches `href="..."` / `href='...'` attributes in raw HTML events.
+static HREF_ATTR: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r#"(href\s*=\s*["'])([^"']*)(["'])"#).unwrap());
 
 /// Filter is used for replacing remote urls with local images downloaded from internet
 pub struct AssetRemoteLinkFilter<'a> {
@@ -42,6 +48,23 @@ impl<'a> AssetRemoteLinkFilter<'a> {
                 title,
                 id,
             }) => self.handle_image_tag(link_type, dest_url, title, id),
+            Event::Start(Tag::Link {
+                link_type,
+                dest_url,
+                title,
+                id,
+            }) => {
+                // Rewrite local `.md` links (e.g. other chapters) to the generated
+                // `.html` files, mirroring mdbook's HTML renderer.
+                let fixed = fix_link(dest_url);
+                debug!("Fixed local md link to: {:?}", fixed);
+                Event::Start(Tag::Link {
+                    link_type,
+                    dest_url: fixed,
+                    title,
+                    id,
+                })
+            }
             Event::Html(html) | Event::InlineHtml(html) => self.handle_html(html),
             _ => event,
         }
@@ -166,11 +189,16 @@ impl<'a> AssetRemoteLinkFilter<'a> {
             }
         }
 
-        if found_links.is_empty() {
+        // Rewrite local `.md` hrefs to `.html`, mirroring mdbook's HTML renderer.
+        // This also handles inline `<a>` tags which are split into separate
+        // raw-HTML events (one fragment per tag) and so can't be rebuilt via DOM.
+        let fixed_html = fix_html_links(&html);
+
+        if found_links.is_empty() && fixed_html.as_ref() == html.as_ref() {
             Event::Html(html)
         } else {
             found_links.dedup();
-            let mut content = html.clone().into_string();
+            let mut content = fixed_html.into_string();
             debug!("3. found_links\n'{:?}'", &found_links);
             for original_link in found_links {
                 debug!("original_link = '{}'", &original_link);
@@ -220,6 +248,68 @@ impl<'a> AssetRemoteLinkFilter<'a> {
                 Err(error)
             }
         }
+    }
+}
+
+/// Rewrites local `.md` links inside HTML `href` attributes to `.html`.
+/// The source HTML may be a partial tag (an inline `<a>` opening/closing tag),
+/// so the fix is applied textually rather than through a parsed DOM.
+fn fix_html_links(html: &str) -> CowStr<'_> {
+    CowStr::from(HREF_ATTR.replace_all(html, |caps: &Captures<'_>| {
+        let dest = &caps[2];
+        if dest.starts_with('#') || has_scheme(dest) {
+            return caps[0].to_string();
+        }
+        if let Some((path, fragment)) = dest.split_once('#') {
+            if let Some(stripped) = path.strip_suffix(".md") {
+                return format!("{}{}.html#{}{}", &caps[1], stripped, fragment, &caps[3]);
+            }
+        } else if let Some(stripped) = dest.strip_suffix(".md") {
+            return format!("{}{}.html{}", &caps[1], stripped, &caps[3]);
+        }
+        caps[0].to_string()
+    }))
+}
+
+/// Modifies links to work with the generated HTML, mirroring mdbook's HTML renderer.
+/// For local paths, this changes the `.md` extension to `.html` (keeping any `#anchor`).
+/// Fragment-only links (e.g. `#section`) and links with a scheme (e.g. `https://`)
+/// are left as-is.
+fn fix_link<'a>(link: CowStr<'a>) -> CowStr<'a> {
+    // Fragment-only link (e.g. `#section`).
+    if link.starts_with('#') {
+        return link;
+    }
+    // Don't modify links with schemes like `https://`.
+    if has_scheme(&link) {
+        return link;
+    }
+    // This is a relative local link, change the `.md` extension to `.html`.
+    if let Some((path, fragment)) = link.split_once('#') {
+        if let Some(stripped) = path.strip_suffix(".md") {
+            return CowStr::from(format!("{}.html#{}", stripped, fragment));
+        }
+    } else if let Some(stripped) = link.strip_suffix(".md") {
+        return CowStr::from(format!("{}.html", stripped));
+    }
+    link
+}
+
+/// Checks whether the link starts with a URI scheme (e.g. `https://`).
+/// Mirrors mdbook's `^[a-z][a-z0-9+.-]*:` scheme regex.
+fn has_scheme(link: &str) -> bool {
+    match link.split_once(':') {
+        Some((scheme, _)) => {
+            let mut chars = scheme.chars();
+            match chars.next() {
+                Some(c) if c.is_ascii_lowercase() => {}
+                _ => return false,
+            }
+            chars.all(|c| {
+                c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '+' | '.' | '-')
+            })
+        }
+        None => false,
     }
 }
 
@@ -389,5 +479,56 @@ mod tests {
 
         let path = Path::new("../file.txt");
         assert_eq!(compute_path_prefix(1, path, None), "../../file.txt");
+    }
+
+    #[test]
+    fn test_fix_link_converts_markdown_extension() {
+        assert_eq!(
+            fix_link(CowStr::from("chapter36.md")).as_ref(),
+            "chapter36.html"
+        );
+        assert_eq!(
+            fix_link(CowStr::from("chapter36.md#foo")).as_ref(),
+            "chapter36.html#foo"
+        );
+        assert_eq!(
+            fix_link(CowStr::from("../chapter2.md")).as_ref(),
+            "../chapter2.html"
+        );
+        assert_eq!(
+            fix_link(CowStr::from("chapter_1/index.md#intro")).as_ref(),
+            "chapter_1/index.html#intro"
+        );
+    }
+
+    #[test]
+    fn test_fix_link_leaves_non_markdown_links_unchanged() {
+        assert_eq!(
+            fix_link(CowStr::from("https://example.com/a.md")).as_ref(),
+            "https://example.com/a.md"
+        );
+        assert_eq!(fix_link(CowStr::from("#section")).as_ref(), "#section");
+        assert_eq!(
+            fix_link(CowStr::from("chapter36.html")).as_ref(),
+            "chapter36.html"
+        );
+        assert_eq!(fix_link(CowStr::from("image.png")).as_ref(), "image.png");
+        assert_eq!(
+            fix_link(CowStr::from("mailto:test@example.com")).as_ref(),
+            "mailto:test@example.com"
+        );
+        assert_eq!(fix_link(CowStr::from("")).as_ref(), "");
+    }
+
+    #[test]
+    fn test_fix_link_with_fragment() {
+        let link = "chapter36.md#intro";
+        assert_eq!(
+            fix_link(CowStr::from(link)).as_ref(),
+            "chapter36.html#intro"
+        );
+
+        let link = "a.md#b.md";
+        assert_eq!(fix_link(CowStr::from(link)).as_ref(), "a.html#b.md");
     }
 }
