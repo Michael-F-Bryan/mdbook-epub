@@ -76,6 +76,21 @@ fn test_long_book_lookup_chapter_2_image_link_in_readme() {
 
 #[test]
 #[serial]
+fn test_long_book_admonition() {
+    let mut doc = generate_epub("long_book_example").unwrap();
+
+    let path = if cfg!(target_os = "windows") {
+        Path::new("OEBPS/01_getting_started/02_article.html").to_path_buf() // windows with 'forward slash' /
+    } else {
+        Path::new("OEBPS").join("01_getting_started").join("02_article.html") // linux
+    };
+
+    let content = doc.0.get_resource_str_by_path(&path).unwrap();
+    assert!(content.contains(r#"<p class="markdown-alert-heading"><svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 16 16" width="18" height="18" fill="currentColor"><!-- This icon is from GitHub, MIT License, see https://github.com/primer/octicons --><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"></path></svg>Note</p>"#));
+}
+
+#[test]
+#[serial]
 fn test_long_book_contains_all_chapter_files_and_assets() {
     debug!("rendered_document_contains_all_chapter_files_and_assets...");
     let chapters = vec![

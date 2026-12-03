@@ -75,6 +75,13 @@ its section number.
 `footnote-backrefs`: Add backreference links to footnote definitions and allow pop-up footnote behaviour. Requires
 `epub-version = 3`.
 
+`admonitions`: Enables [mdBook admonitions](https://rust-lang.github.io/mdBook/format/markdown.html#admonitions) like Tip, Note, and Caution. Defaults to `true`. Admonitions look like:
+
+```markdown
+> [!TIP]
+> A helpful suggestion or best practice.
+```
+
 `epub-version`: Specifies the EPUB version to use. If omitted, the epub-builder
 default version is used.
 

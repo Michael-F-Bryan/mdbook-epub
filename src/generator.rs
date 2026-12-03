@@ -1,4 +1,5 @@
 use crate::config::Config;
+use crate::filters::admonitions::AdmonitionFilter;
 use crate::filters::asset_link::AssetRemoteLinkFilter;
 use crate::filters::footnote::FootnoteFilter;
 use crate::filters::quote_converter::QuoteConverterFilter;
@@ -221,7 +222,7 @@ impl<'a> Generator<'a> {
 
         let mut body = String::with_capacity(3000); // big enough arbitrary size
 
-        let parser = utils::create_new_pull_down_parser(&ch.content);
+        let parser = utils::create_new_pull_down_parser(&ch.content, &self.config);
         let mut quote_converter = QuoteConverterFilter::new(self.config.curly_quotes);
         let ch_depth = chapter_dir.components().count();
 
@@ -236,10 +237,13 @@ impl<'a> Generator<'a> {
                 FootnoteFilter::new(false)
             };
 
+        let mut admonition_filter = AdmonitionFilter::new();
+
         let events = parser
             .map(|event| quote_converter.apply(event))
             .map(|event| asset_link_filter.apply(event))
-            .filter_map(|event| footnote_filter.apply(event));
+            .filter_map(|event| footnote_filter.apply(event))
+            .flat_map(|event| admonition_filter.apply(event));
 
         trace!("Found Rendering events map = [{:?}]", &events);
 
@@ -543,7 +547,7 @@ mod tests {
         let test_content_retriever = TestHandler {};
 
         let mut filter = AssetRemoteLinkFilter::new(&mut assets, 0, &test_content_retriever);
-        let parser = utils::create_new_pull_down_parser(&markdown_str);
+        let parser = utils::create_new_pull_down_parser(&markdown_str, &crate::Config::default());
         let events = parser.map(|ev| filter.apply(ev));
         trace!("Events = {:?}", events);
         let mut html_buf = String::new();

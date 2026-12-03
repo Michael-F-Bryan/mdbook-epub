@@ -16,3 +16,6 @@ pause
 ```
 
 2.2 ![Image](https://avatars.githubusercontent.com/u/274803?v=4)
+
+> [!NOTE]
+> This is an admonition!

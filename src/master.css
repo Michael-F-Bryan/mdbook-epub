@@ -493,6 +493,67 @@ div.blockquote {
 }
 
 
+/*==ADMONITION==*/
+.markdown-alert-note, .markdown-alert-tip, .markdown-alert-important, .markdown-alert-warning, .markdown-alert-caution {
+    padding: .2em 0 .2em 2em;
+    border-width: 0 0 0 .4em;
+    border-style: solid;
+    background: transparent;
+}
+
+.markdown-alert-note {
+    border-color: #4493f8;
+}
+
+.markdown-alert-note .markdown-alert-heading {
+    color: #4493f8;
+}
+
+.markdown-alert-tip {
+    border-color: #08ae08;
+}
+
+.markdown-alert-tip .markdown-alert-heading {
+    color: #08ae08;
+}
+
+.markdown-alert-important {
+    border-color: #ab7df8;
+}
+
+.markdown-alert-important .markdown-alert-heading {
+    color: #ab7df8;
+}
+
+.markdown-alert-warning {
+    border-color: #d29922;
+}
+
+.markdown-alert-warning .markdown-alert-heading {
+    color: #d29922;
+}
+
+.markdown-alert-caution {
+    border-color: #d91b29;
+}
+
+.markdown-alert-caution .markdown-alert-heading {
+    color: #d91b29;
+}
+
+.markdown-alert-heading {
+    margin: 0;
+    font-weight: bold;
+    font-weight: 600;
+    text-indent: 0;
+}
+
+.markdown-alert-heading svg {
+    margin-right: 1ch;
+    vertical-align: middle;
+}
+
+
 /*==eBook Specific Formatting Below Here==*/
 
 .page-break {

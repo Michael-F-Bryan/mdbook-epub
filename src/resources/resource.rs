@@ -32,6 +32,8 @@ pub(crate) const UPPER_FOLDER_PATHS: &[&str] =
 /// Find all resources in book and put them into HashMap.
 /// The key is a link, value is a composed Asset
 pub(crate) fn find(ctx: &RenderContext) -> Result<HashMap<String, Asset>, Error> {
+    let config = crate::Config::from_render_context(ctx)?;
+
     let mut assets: HashMap<String, Asset> = HashMap::new();
     debug!("Finding resources by:\n{:?}", ctx.config);
     let src_dir = path_io(
@@ -53,7 +55,7 @@ pub(crate) fn find(ctx: &RenderContext) -> Result<HashMap<String, Asset>, Error>
                     debug!("'{}' is a draft chapter and should be no content.", ch.name);
                     continue;
                 }
-                for link in find_assets_in_markdown(&ch.content)? {
+                for link in find_assets_in_markdown(&ch.content, &config)? {
                     debug!("'{}' finding Asset...", &link);
                     let asset = if let Ok(url) = Url::parse(&link) {
                         Asset::from_url(&link, url, &ctx.destination)
@@ -146,10 +148,10 @@ fn find_assets_in_nested_html_tags(element: &Element) -> Result<Vec<String>, Err
 }
 
 // Look up resources in chapter md content
-fn find_assets_in_markdown(chapter_src_content: &str) -> Result<Vec<String>, Error> {
+fn find_assets_in_markdown(chapter_src_content: &str, config: &crate::Config) -> Result<Vec<String>, Error> {
     let mut found_asset = Vec::new();
 
-    let pull_down_parser = utils::create_new_pull_down_parser(chapter_src_content);
+    let pull_down_parser = utils::create_new_pull_down_parser(chapter_src_content, config);
     // that will process chapter content and find assets
     for event in pull_down_parser {
         match event {
@@ -219,7 +221,7 @@ mod tests {
             parent_dir.join("reddit.svg").canonicalize().unwrap(),
         ];
 
-        let got = find_assets_in_markdown(src)
+        let got = find_assets_in_markdown(src, &crate::Config::default())
             .unwrap()
             .into_iter()
             .map(|a| parent_dir.join(a).canonicalize().unwrap())
