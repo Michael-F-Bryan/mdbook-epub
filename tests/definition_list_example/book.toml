@@ -1,0 +1,6 @@
+[book]
+title = "Definition List Example"
+language = "en"
+
+[output.epub]
+epub-version = 3

@@ -180,7 +180,7 @@ impl<'a> Generator<'a> {
         let title = if self.config.no_section_label {
             ch.name.clone()
         } else if let Some(ref section_number) = ch.number {
-            format! {"{} {}", section_number, ch.name}
+            format!("{} {}", section_number, ch.name)
         } else {
             ch.name.clone()
         };
