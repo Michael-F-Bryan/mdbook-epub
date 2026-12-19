@@ -6,6 +6,7 @@ use url::Url;
 pub(crate) fn create_new_pull_down_parser(text: &str) -> Parser<'_> {
     let mut opts = Options::empty();
     opts.insert(Options::ENABLE_TABLES);
+    opts.insert(Options::ENABLE_DEFINITION_LIST);
     opts.insert(Options::ENABLE_FOOTNOTES);
     opts.insert(Options::ENABLE_STRIKETHROUGH);
     opts.insert(Options::ENABLE_TASKLISTS);

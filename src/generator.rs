@@ -476,6 +476,28 @@ mod tests {
     }
 
     #[test]
+    fn renders_definition_lists_in_chapters() {
+        let markdown = "Glossary\n: A list of *terms*.\n: A second definition.\n\nNote: prose.";
+        let temp = TempDir::new().unwrap();
+        let json = ctx_with_template(markdown, "src", temp.path()).to_string();
+        let ctx = RenderContext::from_json(json.as_bytes()).unwrap();
+        let BookItem::Chapter(chapter) = &ctx.book.items[0] else {
+            panic!("expected the glossary chapter");
+        };
+        let rendered = Generator::new(&ctx)
+            .unwrap()
+            .render_chapter(chapter)
+            .unwrap();
+
+        assert!(rendered.contains(concat!(
+            "<dl>\n<dt>Glossary</dt>\n",
+            "<dd>A list of <em>terms</em>.</dd>\n",
+            "<dd>A second definition.</dd>\n</dl>"
+        )));
+        assert!(rendered.contains("<p>Note: prose.</p>"));
+    }
+
+    #[test]
     fn test_render_assets() {
         init_logging();
         let links = [
